@@ -2,13 +2,23 @@
 """Tests for sopel-weather"""
 from __future__ import unicode_literals, absolute_import, print_function, division
 
+from datetime import date
+
 import pytest
 import requests_mock
 
 import sopel_weather as weather
 from sopel_weather.providers.weather.openmeteo import openmeteo_forecast, openmeteo_weather
+from sopel_weather.providers.weather.openweathermap import openweathermap_forecast
 from sopel_weather.providers.weather.pirateweather import pirateweather_forecast, pirateweather_weather
 from sopel_weather.providers.weather.tomorrow import tomorrow_forecast, tomorrow_weather
+
+
+# The forecast fixtures start at 1704672000 (2024-01-08 00:00 UTC).
+FORECAST_DATES = [
+    ('America/Los_Angeles', date(2024, 1, 7)),
+    ('Asia/Tokyo', date(2024, 1, 8)),
+]
 
 
 # =============================================================================
@@ -123,12 +133,13 @@ def test_openmeteo_weather():
         assert result['timezone'] == 'America/Los_Angeles'
 
 
-def test_openmeteo_forecast():
+@pytest.mark.parametrize('timezone, first_day', FORECAST_DATES)
+def test_openmeteo_forecast(timezone, first_day):
     """Test Open-Meteo forecast provider."""
     mock_response = {
         "latitude": 47.6,
         "longitude": -122.33,
-        "timezone": "America/Los_Angeles",
+        "timezone": timezone,
         "daily": {
             "time": [1704672000, 1704758400, 1704844800, 1704931200],
             "temperature_2m_min": [5.0, 6.0, 4.5, 7.0],
@@ -141,6 +152,7 @@ def test_openmeteo_forecast():
         m.get('https://api.open-meteo.com/v1/forecast', json=mock_response)
         result = openmeteo_forecast(MockBot(), '47.6', '-122.33', 'Seattle, WA, US')
 
+        assert result['data'][0]['dow'] == first_day.strftime('%A')
         assert result['location'] == 'Seattle, WA, US'
         assert len(result['data']) == 4
         assert result['data'][0]['summary'] == 'Partly cloudy'
@@ -202,10 +214,11 @@ def test_pirateweather_weather():
         assert result['timezone'] == 'America/Los_Angeles'
 
 
-def test_pirateweather_forecast():
+@pytest.mark.parametrize('timezone, first_day', FORECAST_DATES)
+def test_pirateweather_forecast(timezone, first_day):
     """Test Pirate Weather forecast provider."""
     mock_response = {
-        "timezone": "America/Los_Angeles",
+        "timezone": timezone,
         "daily": {
             "data": [
                 {"time": 1704672000, "summary": "Partly cloudy.", "temperatureHigh": 12.0, "temperatureLow": 5.0},
@@ -220,6 +233,7 @@ def test_pirateweather_forecast():
         m.get(requests_mock.ANY, json=mock_response)
         result = pirateweather_forecast(MockBot(), '47.6', '-122.33', 'Seattle, WA, US')
 
+        assert result['data'][0]['dow'] == first_day.strftime('%A')
         assert result['location'] == 'Seattle, WA, US'
         assert len(result['data']) == 4
         assert result['data'][0]['summary'] == 'Partly cloudy'
@@ -238,6 +252,29 @@ def test_pirateweather_error():
         with pytest.raises(Exception) as exc_info:
             pirateweather_weather(MockBot(), '47.6', '-122.33', 'Seattle, WA, US')
         assert 'Invalid API key' in str(exc_info.value)
+
+
+# =============================================================================
+# OpenWeatherMap Provider Tests
+# =============================================================================
+
+@pytest.mark.parametrize('timezone, first_day', FORECAST_DATES)
+def test_openweathermap_forecast(timezone, first_day):
+    """The same instant falls on different weekdays in these time zones."""
+    mock_response = {
+        'timezone': timezone,
+        'daily': [{
+            'dt': 1704672000,
+            'weather': [{'main': 'Clear'}],
+            'temp': {'max': 12.0, 'min': 5.0},
+        }],
+    }
+
+    with requests_mock.mock() as m:
+        m.get(requests_mock.ANY, json=mock_response)
+        result = openweathermap_forecast(MockBot(), '47.6', '-122.33', 'Seattle, WA, US')
+
+    assert result['data'][0]['dow'] == first_day.strftime('%A')
 
 
 # =============================================================================
