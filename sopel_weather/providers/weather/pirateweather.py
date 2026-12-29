@@ -1,4 +1,5 @@
 # coding=utf-8
+import pytz
 import requests
 
 from datetime import datetime
@@ -24,9 +25,10 @@ def pirateweather_forecast(bot, latitude, longitude, location):
         raise Exception('Error: {}'.format(data['error']))
     else:
         weather_data = {'location': location, 'data': []}
+        tz = pytz.timezone(data['timezone'])
         for day in data['daily']['data'][0:4]:
             weather_data['data'].append({
-                'dow': datetime.fromtimestamp(day['time']).strftime('%A'),
+                'dow': datetime.fromtimestamp(day['time'], tz).strftime('%A'),
                 'summary': day['summary'].strip('.'),
                 'high_temp': day['temperatureHigh'],
                 'low_temp': day['temperatureLow']

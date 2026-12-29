@@ -1,4 +1,5 @@
 # coding=utf-8
+import pytz
 import requests
 
 from datetime import datetime
@@ -24,9 +25,10 @@ def openweathermap_forecast(bot, latitude, longitude, location):
         raise Exception('Error: {}'.format(data['message']))
     else:
         weather_data = {'location': location, 'data': []}
+        tz = pytz.timezone(data['timezone'])
         for day in data['daily'][0:4]:
             weather_data['data'].append({
-                'dow': datetime.fromtimestamp(day['dt']).strftime('%A'),
+                'dow': datetime.fromtimestamp(day['dt'], tz).strftime('%A'),
                 'summary': day['weather'][0]['main'],
                 'high_temp': day['temp']['max'],
                 'low_temp': day['temp']['min']

@@ -1,4 +1,5 @@
 # coding=utf-8
+import pytz
 import requests
 
 from datetime import datetime
@@ -60,13 +61,14 @@ def openmeteo_forecast(bot, latitude, longitude, location):
         raise Exception('Error: {}'.format(data['reason']))
 
     weather_data = {'location': location, 'data': []}
+    tz = pytz.timezone(data['timezone'])
     data = data['daily']
     for day in range(4):
         condition = data['weathercode'][day]
         condition = WEATHERCODE_MAP.get(condition, 'WMO code {}'.format(condition))
 
         weather_data['data'].append({
-            'dow': datetime.fromtimestamp(data['time'][day]).strftime('%A'),
+            'dow': datetime.fromtimestamp(data['time'][day], tz).strftime('%A'),
             'summary': condition,
             'high_temp': data['temperature_2m_max'][day],
             'low_temp': data['temperature_2m_min'][day],
